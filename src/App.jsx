@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import FlowDiagram from './components/FlowDiagram';
 import DetailPanel from './components/DetailPanel';
 import TimelinePage from './components/TimelinePage';
@@ -75,11 +75,33 @@ function mergeSheetData(base, data, allSnake = false) {
   return merged;
 }
 
-// Página activa según el hash de la URL (#/tiempo → línea de tiempo; lo demás → flujos)
-const pageFromHash = () => (window.location.hash === '#/tiempo' ? 'tiempo' : 'flujos');
+// Vistas reducidas: misma app, pero la barra de tabs solo muestra las que hacen match.
+// Sirven para dejar una pantalla dedicada abierta en otro monitor cambiando la URL.
+// Las tabs siguen apareciendo también en la vista completa (#/ o sin hash).
+const VIEWS = {
+  unificados: {
+    label: 'Unificados',
+    // match por key (slug sin acentos): 'flujo_unificado_maritimo' / '..._terrestre'
+    match: (t) => /unificado/.test(t.key) && /(maritimo|terrestre)/.test(t.key),
+  },
+};
+
+// Ruta según el hash de la URL:
+//   #/tiempo      → línea de tiempo
+//   #/unificados  → flujos, solo las tabs unificadas
+//   otro          → flujos, todas las tabs
+const routeFromHash = () => {
+  const h = window.location.hash.replace(/^#\/?/, '').trim().toLowerCase();
+  if (h === 'tiempo') return { page: 'tiempo', view: null };
+  if (VIEWS[h]) return { page: 'flujos', view: h };
+  return { page: 'flujos', view: null };
+};
+
+const filterTabs = (list, view) => (view && VIEWS[view] ? list.filter(VIEWS[view].match) : list);
 
 function App() {
-  const [page, setPage]           = useState(pageFromHash);
+  const [route, setRoute]         = useState(routeFromHash);
+  const { page, view }            = route;
   const [selected, setSelected]   = useState(null);
   const [tabs, setTabs]           = useState([]);
   const [activeTab, setActiveTab] = useState(null);
@@ -141,9 +163,11 @@ function App() {
       setSyncError(null);
       setTabs(built);
       setSectionsByTab(Object.fromEntries(built.map(t => [t.key, t.base])));
-      if (built.length) {
-        setActiveTab(built[0].key);
-        handleSync(built[0]);
+      // Arranca en la primera tab VISIBLE según la URL (vista reducida o completa)
+      const first = filterTabs(built, routeFromHash().view)[0];
+      if (first) {
+        setActiveTab(first.key);
+        handleSync(first);
       }
     } catch (e) {
       setSyncError(e.message);
@@ -167,12 +191,25 @@ function App() {
 
   // Navegación entre páginas vía hash (funciona en GitHub Pages sin router)
   useEffect(() => {
-    const onHash = () => setPage(pageFromHash());
+    const onHash = () => setRoute(routeFromHash());
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
+  // Tabs que se muestran: todas, o solo las de la vista reducida (#/unificados)
+  const visibleTabs = useMemo(() => filterTabs(tabs, view), [tabs, view]);
+
+  // Si al cambiar de vista (hash de la URL, sistema externo) la tab activa quedó
+  // fuera, brinca a la primera visible. El setState va detrás de un guard, no cicla.
+  useEffect(() => {
+    if (!visibleTabs.length) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!visibleTabs.some(t => t.key === activeTab)) switchTab(visibleTabs[0]);
+  }, [visibleTabs, activeTab, switchTab]);
+
   const activeDef = tabs.find(t => t.key === activeTab);
+  // En vista reducida no se dibuja una tab oculta (evita el parpadeo mientras el efecto reconcilia)
+  const showDiagram = !view || visibleTabs.some(t => t.key === activeTab);
 
   // ── Página de línea de tiempo (datos estáticos, no requiere clave) ──
   if (page === 'tiempo') return <TimelinePage />;
@@ -222,7 +259,7 @@ function App() {
       <header>
         <div className="logo">VESTA</div>
         <div className="flow-tabs">
-          {tabs.map(t => (
+          {visibleTabs.map(t => (
             <button
               key={t.key}
               className={`flow-tab${t.key === activeTab ? ' active' : ''}`}
@@ -233,6 +270,13 @@ function App() {
           ))}
         </div>
         <div className="header-right">
+          <button
+            className="sync-btn"
+            onClick={() => { window.location.hash = view ? '#/' : '#/unificados'; }}
+            title={view ? 'Ver todos los flujos' : 'Pantalla solo con los flujos unificados (#/unificados)'}
+          >
+            {view ? '⤺ Ver todos' : '⧉ Solo unificados'}
+          </button>
           <button
             className="sync-btn"
             onClick={() => { window.location.hash = '#/tiempo'; }}
@@ -253,7 +297,12 @@ function App() {
       </header>
       <div className="diagram-page">
         <div className="flow-canvas">
-          {activeDef && (
+          {view && !visibleTabs.length && tabs.length > 0 && (
+            <div style={{ padding: 32, color: '#8b92a5', fontSize: 13 }}>
+              No hay flujos que coincidan con la vista «{VIEWS[view].label}».
+            </div>
+          )}
+          {activeDef && showDiagram && (
             <FlowDiagram
               key={activeTab}
               tab={activeTab}
@@ -268,7 +317,7 @@ function App() {
         <div className="side-panel">
           <DetailPanel
             selected={selected}
-            sections={activeDef ? (sectionsByTab[activeTab] ?? activeDef.base) : []}
+            sections={activeDef && showDiagram ? (sectionsByTab[activeTab] ?? activeDef.base) : []}
             view={panelView}
             onViewChange={setPanelView}
             sistemaFilter={sistemaFilter}
