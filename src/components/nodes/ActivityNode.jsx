@@ -24,6 +24,11 @@ export default function ActivityNode({ data }) {
   const bs = BADGE[v];
   const sel = selectedId === item.id;
   const bg = item.highlight ? '#FCC3B3' : 'white';
+  // En el TO BE 'Sistema Interno' trae párrafos enteros; como chip solo cabe un
+  // valor corto (en el AS IS el más largo son 37 caracteres). El texto completo
+  // se lee en el panel de detalle.
+  const sistemaChip = (item.sistema || '').length <= 40 ? item.sistema : '';
+  const tieneTexto = item.info || item.descripcion || item.ai || (item.sistema && !sistemaChip);
 
   return (
     <div
@@ -69,17 +74,29 @@ export default function ActivityNode({ data }) {
           {item.actividad}
         </div>
         <div style={{ display: 'flex', flexWrap: 'nowrap', gap: 4, marginTop: 4, overflow: 'hidden' }}>
-          {item.sistema && (
+          {sistemaChip && (
             <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 3, background: '#f3f4f6', border: '1px solid #e5e7eb', color: '#6b7280', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 90 }}>
-              {item.sistema}
+              {sistemaChip}
             </span>
           )}
-          <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 3, fontWeight: 500, background: bs.bg, color: bs.color, border: `1px solid ${bs.border}`, whiteSpace: 'nowrap', flexShrink: 0 }}>
-            {item.concurrencia}
-          </span>
+          {item.concurrencia && (
+            <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 3, fontWeight: 500, background: bs.bg, color: bs.color, border: `1px solid ${bs.border}`, whiteSpace: 'nowrap', flexShrink: 0 }}>
+              {item.concurrencia}
+            </span>
+          )}
         </div>
-        {(item.metodo || item.identificacion || item.seguimiento || item.responsable) && (
+        {(item.metodo || item.identificacion || item.seguimiento || item.responsable || item.ai || item.sistemaCliente) && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginTop: 3 }}>
+            {item.ai && (
+              <span style={{ fontSize: 8, padding: '1px 4px', borderRadius: 3, background: '#eef2ff', color: '#4338ca', border: '1px solid #c7d2fe', whiteSpace: 'nowrap', fontWeight: 600 }}>
+                ✦ AI
+              </span>
+            )}
+            {item.sistemaCliente && (
+              <span style={{ fontSize: 8, padding: '1px 4px', borderRadius: 3, background: '#f0f9ff', color: '#0369a1', border: '1px solid #bae6fd', whiteSpace: 'nowrap' }}>
+                Sist. cliente
+              </span>
+            )}
             {item.responsable && (
               <span style={{ fontSize: 8, padding: '1px 4px', borderRadius: 3, background: '#f5f3ff', color: '#6d28d9', border: '1px solid #ddd6fe', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 110 }}>
                 {item.responsable}
@@ -104,7 +121,7 @@ export default function ActivityNode({ data }) {
         )}
       </div>
 
-      {item.info && (
+      {tieneTexto && (
         <button
           onClick={e => { e.stopPropagation(); onSelect?.(item); }}
           style={{ width: 20, height: 20, borderRadius: 4, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: '1px solid #e5e7eb', color: '#9ca3af', cursor: 'pointer', padding: 0, marginTop: 1 }}

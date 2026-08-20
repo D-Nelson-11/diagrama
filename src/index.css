@@ -43,8 +43,26 @@ main { flex: 1; }
   flex-shrink: 0;
   border-left: 1px solid var(--border);
   background: var(--surface);
-  overflow-y: auto;
+  display: flex; flex-direction: column;
+  transition: width 0.18s ease;
 }
+/* Colapsado queda un riel con el botón: si desapareciera del todo no habría
+   de dónde volver a abrirlo. */
+.side-panel.collapsed { width: 34px; }
+/* min-height:0 para que el scroll lo maneje el DetailPanel por dentro y no
+   se desborde el panel */
+.side-panel-body { flex: 1; min-height: 0; }
+.panel-toggle {
+  flex-shrink: 0;
+  height: 28px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: inherit; font-size: 13px; line-height: 1;
+  color: var(--text3); cursor: pointer;
+  background: var(--surface2);
+  border: none; border-bottom: 1px solid var(--border);
+  transition: background 0.15s, color 0.15s;
+}
+.panel-toggle:hover { background: #e5e7eb; color: var(--text); }
 
 /* ── HEADER ── */
 header {
@@ -57,23 +75,40 @@ header {
 .logo {
   font-weight: 700; font-size: 16px;
   letter-spacing: 0.06em; color: var(--text);
+  flex-shrink: 0; text-decoration: none;  /* en varias pantallas el logo es un <Link> al inicio */
 }
-.header-right { display: flex; align-items: center; gap: 12px; }
-.flow-tabs {
+.header-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+/* Barra de tabs: la del header y la de los textos largos del panel de detalle.
+   Cuando ya no caben, scrollean en X en vez de romperse en dos líneas. */
+.flow-tabs, .detail-subtabs {
   display: flex; gap: 3px;
   padding: 3px; border-radius: 8px;
   background: var(--surface2); border: 1px solid var(--border);
+  overflow-x: auto; overscroll-behavior-x: contain;
+  scrollbar-width: thin; scrollbar-color: var(--border2) transparent;
 }
-.flow-tab {
-  font-family: inherit; font-size: 12px; font-weight: 600;
+.flow-tabs::-webkit-scrollbar, .detail-subtabs::-webkit-scrollbar { height: 6px; }
+.flow-tabs::-webkit-scrollbar-track, .detail-subtabs::-webkit-scrollbar-track { background: transparent; }
+.flow-tabs::-webkit-scrollbar-thumb, .detail-subtabs::-webkit-scrollbar-thumb {
+  background: var(--border2); border-radius: 3px;
+}
+/* En el header la barra es la UNICA que cede espacio (logo y botones no se encogen) */
+.flow-tabs { flex: 0 1 auto; min-width: 0; margin: 0 16px; }
+.detail-subtabs { margin: 16px 24px 0; }
+
+.flow-tab, .detail-subtab {
+  font-family: inherit; font-weight: 600;
   letter-spacing: 0.02em;
-  padding: 5px 16px; border-radius: 6px;
+  border-radius: 6px;
   border: none; background: transparent;
   color: var(--text3); cursor: pointer;
   transition: background 0.15s, color 0.15s;
+  flex-shrink: 0; white-space: nowrap;  /* no se aplastan ni parten en dos lineas */
 }
-.flow-tab:hover:not(.active) { color: var(--text2); }
-.flow-tab.active {
+.flow-tab { font-size: 12px; padding: 5px 16px; }
+.detail-subtab { font-size: 10px; padding: 4px 10px; }
+.flow-tab:hover:not(.active), .detail-subtab:hover:not(.active) { color: var(--text2); }
+.flow-tab.active, .detail-subtab.active {
   background: var(--surface); color: var(--text);
   box-shadow: var(--shadow-sm);
 }
@@ -470,3 +505,87 @@ header {
 }
 .tl-desc { font-size: 11.5px; color: #b9b294; line-height: 1.6; }
 .tl-arrow { position: absolute; left: -62px; top: -28px; pointer-events: none; }
+
+/* ── PANTALLA DE INICIO (AS IS / TO BE) ── */
+.home-page { min-height: 100vh; display: flex; flex-direction: column; }
+.home-body {
+  flex: 1;
+  max-width: 940px; width: 100%;
+  margin: 0 auto;
+  padding: 72px 32px 64px;
+}
+.home-title {
+  font-weight: 700; font-size: 26px;
+  color: var(--text); letter-spacing: -0.01em;
+  margin-bottom: 6px;
+}
+.home-subtitle {
+  font-size: 14px; color: var(--text2);
+  margin-bottom: 36px;
+}
+.home-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+.home-card {
+  display: flex; flex-direction: column;
+  padding: 26px 26px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--card-c, #2563eb);
+  border-radius: 12px;
+  text-decoration: none; color: inherit;
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow .18s, transform .18s, border-color .18s;
+}
+.home-card:hover {
+  box-shadow: var(--shadow);
+  transform: translateY(-2px);
+  border-color: var(--card-c, #2563eb);
+  border-top-color: var(--card-c, #2563eb);
+}
+.home-card:hover .home-card-go { color: var(--card-c, #2563eb); }
+.home-card.muted { --card-c: #8b92a5; }
+.home-card-badge {
+  align-self: flex-start;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.12em;
+  padding: 3px 10px; border-radius: 5px;
+  margin-bottom: 14px;
+}
+.home-card-badge.as-is { color: #2563eb; background: #eff6ff; }
+.home-card-badge.to-be { color: #52596e; background: var(--surface2); }
+.home-card-title {
+  font-size: 17px; font-weight: 700;
+  color: var(--text); margin-bottom: 8px;
+}
+.home-card-desc {
+  font-size: 13px; color: var(--text2);
+  line-height: 1.6; flex: 1;
+}
+.home-card-foot {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 20px; padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 12px; color: var(--text3);
+}
+.home-card-go { font-weight: 600; color: var(--text2); transition: color .18s; }
+
+/* ── PANTALLA VACIA (TO BE mientras no haya flujos) ── */
+.empty-page {
+  height: calc(100vh - 56px);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 32px;
+}
+.empty-badge {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.12em;
+  color: #52596e; background: var(--surface2);
+  border: 1px solid var(--border);
+  padding: 4px 12px; border-radius: 5px; margin-bottom: 16px;
+}
+.empty-title { font-size: 19px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+.empty-desc {
+  font-size: 13px; color: var(--text2);
+  max-width: 420px; line-height: 1.6; margin-bottom: 22px;
+}

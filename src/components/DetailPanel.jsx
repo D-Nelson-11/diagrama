@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { PHASE_COLORS } from '../data/roadmapData';
 
 // Aplana las actividades de una ruta, incluyendo sub-ramas anidadas
@@ -44,11 +45,18 @@ function StatsPanel({ sections, sistemaFilter, onSistemaFilter, responsableFilte
   const all = getAllActivities(sections);
   const total = all.length;
 
-  // Conteo por sistema (normalizado con trim), de mayor a menor
+  // Columnas que el sheet todavía no llena: mostrar 0 haría creer que se midió y
+  // dio cero. Mientras no haya ni un dato en la columna, va un guion.
+  const hayDato = (campo) => all.some(a => String(a[campo] ?? '').trim() !== '');
+  const val = (campo, n) => (hayDato(campo) ? n : '–');
+
+  // Conteo por sistema (normalizado con trim), de mayor a menor.
+  // El TO BE usa 'Sistema Interno' para párrafos largos: eso no es una categoría
+  // que se pueda contar ni filtrar, así que no entra al listado.
   const porSistema = {};
   for (const a of all) {
     const s = (a.sistema || '').trim();
-    if (s) porSistema[s] = (porSistema[s] || 0) + 1;
+    if (s && s.length <= 40) porSistema[s] = (porSistema[s] || 0) + 1;
   }
   const sistemas = Object.entries(porSistema).sort((a, b) => b[1] - a[1]);
 
@@ -79,9 +87,11 @@ function StatsPanel({ sections, sistemaFilter, onSistemaFilter, responsableFilte
 
       <div style={S}>Método</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-        <StatCard label="Manual" value={manual} color="#374151" />
+        <StatCard label="Manual" value={val('metodo', manual)} color="#374151" />
       </div>
 
+      {sistemas.length > 0 && (
+      <>
       <div style={S}>Sistema</div>
       <div style={{ fontSize: 10, color: '#9ca3af', marginBottom: 6 }}>
         Clic en un sistema para filtrarlo en el diagrama; clic de nuevo para quitar el filtro.
@@ -109,6 +119,8 @@ function StatsPanel({ sections, sistemaFilter, onSistemaFilter, responsableFilte
           );
         })}
       </div>
+      </>
+      )}
 
       {responsables.length > 0 && (
         <>
@@ -144,20 +156,44 @@ function StatsPanel({ sections, sistemaFilter, onSistemaFilter, responsableFilte
 
       <div style={S}>Identificación</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-        <StatCard label="Esperas"    value={esperas}    color="#1d4ed8" bg="#eff6ff" />
-        <StatCard label="Reprocesos" value={reprocesos} color="#c2410c" bg="#fff7ed" />
+        <StatCard label="Esperas"    value={val('identificacion', esperas)}    color="#1d4ed8" bg="#eff6ff" />
+        <StatCard label="Reprocesos" value={val('identificacion', reprocesos)} color="#c2410c" bg="#fff7ed" />
       </div>
 
       <div style={S}>Seguimiento</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-        <StatCard label="Ejecución"            value={ejecucion} color="#166534" bg="#f0fdf4" />
-        <StatCard label="Monitoreo"            value={monitoreo} color="#0e7490" bg="#ecfeff" />
-        <StatCard label="Ejecución y Monitoreo" value={ejMon}    color="#6d28d9" bg="#f5f3ff" />
+        <StatCard label="Ejecución"            value={val('seguimiento', ejecucion)} color="#166534" bg="#f0fdf4" />
+        <StatCard label="Monitoreo"            value={val('seguimiento', monitoreo)} color="#0e7490" bg="#ecfeff" />
+        <StatCard label="Ejecución y Monitoreo" value={val('seguimiento', ejMon)}    color="#6d28d9" bg="#f5f3ff" />
         {control > 0 && <StatCard label="Control" value={control} color="#374151" />}
       </div>
     </div>
   );
 }
+
+// Bloque de texto largo. El TO BE trae párrafos (descripción, sistema interno,
+// AI) que no caben como campo de una línea ni como chip en la tarjeta.
+// El sheet trae los saltos de línea de la celda (son listas, no un párrafo
+// corrido), pero también rachas de 8 líneas en blanco: se dejan máximo dos.
+const limpiar = (t) => String(t ?? '').replace(/\n{3,}/g, '\n\n').trim();
+
+function BloqueTexto({ label, icono, children }) {
+  return (
+    <div className="detail-info">
+      <div className="detail-info-label">{icono}{label}</div>
+      <p className="detail-info-text" style={{ whiteSpace: 'pre-line' }}>{limpiar(children)}</p>
+    </div>
+  );
+}
+
+const ojoIcono = (
+  <svg width="12" height="12" viewBox="0 0 20 20" fill="none">
+    <ellipse cx="10" cy="10" rx="8" ry="5.5" stroke="currentColor" strokeWidth="1.5"/>
+    <circle cx="10" cy="10" r="2" fill="currentColor"/>
+  </svg>
+);
+
+const LARGO = 60;  // a partir de aquí un valor deja de ser etiqueta y es texto
 
 function CardDetail({ selected, sections }) {
   const color = getSectionColor(sections, selected.id);
@@ -165,21 +201,37 @@ function CardDetail({ selected, sections }) {
   const v = (selected.concurrencia ?? '').toLowerCase().trim();
   const isAlways = v === 'siempre';
   const isEventual = v === 'eventual';
+  const sistema = selected.sistema || '';
+  const sistemaCorto = sistema.length <= LARGO ? sistema : '';
+  const [tab, setTab] = useState(0);
+
+  // Los textos largos van en tabs: son párrafos de 200 a 1300 caracteres y
+  // apilados obligan a bajar hasta el final para llegar al último.
+  // Con uno solo no hay nada que escoger, se pinta como bloque (caso del AS IS).
+  const bloques = [
+    { key: 'desc',    label: 'Descripción',     texto: selected.descripcion },
+    { key: 'sistema', label: 'Sistema interno', texto: sistemaCorto ? '' : sistema },
+    { key: 'cliente', label: 'Sist. cliente',   texto: selected.sistemaCliente },
+    { key: 'ai',      label: '✦ Capacidad AI',  texto: selected.ai },
+    { key: 'info',    label: 'Información actual', texto: selected.info, icono: ojoIcono },
+  ].filter(b => b.texto);
 
   return (
     <div className="detail-content" key={selected.id}>
       <div className="detail-top" style={{ borderTopColor: col.c }}>
-        <span
-          className="detail-badge"
-          style={isAlways
-            ? { background: col.bg, color: col.c, border: `1px solid ${col.border}` }
-            : isEventual
-            ? { background: '#fffbeb', color: '#b45309', border: '1px solid #fde68a' }
-            : { background: '#f1f3f7', color: '#52596e', border: '1px solid #e2e5ec' }
-          }
-        >
-          {isAlways ? 'Siempre' : isEventual ? 'Eventual' : `Paso ${selected.concurrencia}`}
-        </span>
+        {v && (
+          <span
+            className="detail-badge"
+            style={isAlways
+              ? { background: col.bg, color: col.c, border: `1px solid ${col.border}` }
+              : isEventual
+              ? { background: '#fffbeb', color: '#b45309', border: '1px solid #fde68a' }
+              : { background: '#f1f3f7', color: '#52596e', border: '1px solid #e2e5ec' }
+            }
+          >
+            {isAlways ? 'Siempre' : isEventual ? 'Eventual' : `Paso ${selected.concurrencia}`}
+          </span>
+        )}
         <h3 className="detail-title">{selected.actividad}</h3>
 
         <div className="detail-fields">
@@ -189,10 +241,28 @@ function CardDetail({ selected, sections }) {
               <span className="detail-field-value" style={{ color: '#6d28d9', fontWeight: 500 }}>{selected.responsable}</span>
             </div>
           )}
-          {selected.sistema && (
+          {sistemaCorto && (
             <div className="detail-field">
               <span className="detail-field-label">Sistema</span>
-              <span className="detail-field-value" style={{ color: col.c }}>{selected.sistema}</span>
+              <span className="detail-field-value" style={{ color: col.c }}>{sistemaCorto}</span>
+            </div>
+          )}
+          {selected.dueno && (
+            <div className="detail-field">
+              <span className="detail-field-label">Dueño</span>
+              <span className="detail-field-value">{selected.dueno}</span>
+            </div>
+          )}
+          {selected.tiempoPromedio && (
+            <div className="detail-field">
+              <span className="detail-field-label">Tiempo prom.</span>
+              <span className="detail-field-value">{selected.tiempoPromedio}</span>
+            </div>
+          )}
+          {selected.tiempoEjecucion && (
+            <div className="detail-field">
+              <span className="detail-field-label">Se ejecuta</span>
+              <span className="detail-field-value">{selected.tiempoEjecucion}</span>
             </div>
           )}
           {selected.modulo && selected.modulo !== selected.sistema && (
@@ -228,17 +298,31 @@ function CardDetail({ selected, sections }) {
         </div>
       </div>
 
-      {selected.info && (
-        <div className="detail-info">
-          <div className="detail-info-label">
-            <svg width="12" height="12" viewBox="0 0 20 20" fill="none">
-              <ellipse cx="10" cy="10" rx="8" ry="5.5" stroke="currentColor" strokeWidth="1.5"/>
-              <circle cx="10" cy="10" r="2" fill="currentColor"/>
-            </svg>
-            Información actual
+      {bloques.length === 1 && (
+        <BloqueTexto label={bloques[0].label} icono={bloques[0].icono}>
+          {bloques[0].texto}
+        </BloqueTexto>
+      )}
+
+      {bloques.length > 1 && (
+        <>
+          <div className="detail-subtabs">
+            {bloques.map((b, i) => (
+              <button
+                key={b.key}
+                className={`detail-subtab${i === tab ? ' active' : ''}`}
+                onClick={() => setTab(i)}
+              >
+                {b.label}
+              </button>
+            ))}
           </div>
-          <p className="detail-info-text">{selected.info}</p>
-        </div>
+          <div className="detail-info" style={{ paddingTop: 12 }}>
+            <p className="detail-info-text" style={{ whiteSpace: 'pre-line' }}>
+              {limpiar(bloques[tab].texto)}
+            </p>
+          </div>
+        </>
       )}
     </div>
   );
@@ -273,7 +357,7 @@ export default function DetailPanel({ selected, sections = [], view = 'resumen',
         {view === 'resumen' ? (
           <StatsPanel sections={sections} sistemaFilter={sistemaFilter} onSistemaFilter={onSistemaFilter} responsableFilter={responsableFilter} onResponsableFilter={onResponsableFilter} />
         ) : selected ? (
-          <CardDetail selected={selected} sections={sections} />
+          <CardDetail key={selected.id} selected={selected} sections={sections} />
         ) : (
           <div style={{ padding: '32px 16px', textAlign: 'center', fontSize: 12, color: '#8b92a5' }}>
             Hacé clic en una actividad del diagrama para ver su detalle.

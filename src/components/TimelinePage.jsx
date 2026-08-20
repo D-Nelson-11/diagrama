@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { TIMELINE } from '../data/timelineData';
 
 // Paleta de barras estilo "step up timeline" (cicla si hay más etapas que colores)
@@ -10,11 +11,13 @@ const duracion = (periodo) => {
 };
 
 function TimelinePage() {
+  const navigate = useNavigate();
+
   return (
     <div className="timeline-page">
       <div className="tl-topbar">
         <div className="tl-logo">VESTA</div>
-        <button className="tl-back" onClick={() => { window.location.hash = '#/'; }}>
+        <button className="tl-back" onClick={() => navigate('/as-is')}>
           ← Volver a los flujos
         </button>
       </div>
