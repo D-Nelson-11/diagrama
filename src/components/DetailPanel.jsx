@@ -77,12 +77,25 @@ function StatsPanel({ sections, sistemaFilter, onSistemaFilter, responsableFilte
     if (m && m.length <= 40) porMetodo[m] = (porMetodo[m] || 0) + 1;
   }
   const metodos = Object.entries(porMetodo).sort((a, b) => b[1] - a[1]);
+
+  // Conteo por seguimiento (trim, de mayor a menor). Mismo caso que método:
+  // antes había 4 valores cableados y el sheet ya trae más. Los conocidos
+  // conservan su color; cualquier valor nuevo cae al gris por defecto.
+  const SEG_COLORS = {
+    'Ejecución':             { color: '#166534', bg: '#f0fdf4' },
+    'Monitoreo':             { color: '#0e7490', bg: '#ecfeff' },
+    'Ejecución y Monitoreo': { color: '#6d28d9', bg: '#f5f3ff' },
+    'Control':               { color: '#374151', bg: '#f9fafb' },
+  };
+  const porSeguimiento = {};
+  for (const a of all) {
+    const s = (a.seguimiento || '').trim();
+    if (s && s.length <= 40) porSeguimiento[s] = (porSeguimiento[s] || 0) + 1;
+  }
+  const seguimientos = Object.entries(porSeguimiento).sort((a, b) => b[1] - a[1]);
+
   const esperas     = all.filter(a => a.identificacion?.includes('Esperas')).length;
   const reprocesos  = all.filter(a => a.identificacion?.includes('Reprocesos')).length;
-  const ejecucion   = all.filter(a => a.seguimiento === 'Ejecución').length;
-  const monitoreo   = all.filter(a => a.seguimiento === 'Monitoreo').length;
-  const ejMon       = all.filter(a => a.seguimiento === 'Ejecución y Monitoreo').length;
-  const control     = all.filter(a => a.seguimiento === 'Control').length;
   const noCorr      = all.filter(a => a.highlight).length;
 
   const S = { fontSize: 11, fontWeight: 700, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6, marginTop: 14 };
@@ -175,10 +188,12 @@ function StatsPanel({ sections, sistemaFilter, onSistemaFilter, responsableFilte
 
       <div style={S}>Seguimiento</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-        <StatCard label="Ejecución"            value={val('seguimiento', ejecucion)} color="#166534" bg="#f0fdf4" />
-        <StatCard label="Monitoreo"            value={val('seguimiento', monitoreo)} color="#0e7490" bg="#ecfeff" />
-        <StatCard label="Ejecución y Monitoreo" value={val('seguimiento', ejMon)}    color="#6d28d9" bg="#f5f3ff" />
-        {control > 0 && <StatCard label="Control" value={control} color="#374151" />}
+        {seguimientos.length > 0
+          ? seguimientos.map(([name, count]) => {
+              const c = SEG_COLORS[name] || { color: '#374151', bg: '#f9fafb' };
+              return <StatCard key={name} label={name} value={count} color={c.color} bg={c.bg} />;
+            })
+          : <StatCard label="Ejecución" value={val('seguimiento', 0)} color="#166534" bg="#f0fdf4" />}
       </div>
     </div>
   );
