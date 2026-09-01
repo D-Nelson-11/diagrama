@@ -67,7 +67,16 @@ function StatsPanel({ sections, sistemaFilter, onSistemaFilter, responsableFilte
     if (r) porResponsable[r] = (porResponsable[r] || 0) + 1;
   }
   const responsables = Object.entries(porResponsable).sort((a, b) => b[1] - a[1]);
-  const manual      = all.filter(a => a.metodo === 'Manual').length;
+
+  // Conteo por método (trim, de mayor a menor). Antes solo se contaba 'Manual';
+  // ahora el sheet trae más valores y hay que verlos todos. Es taxonomía corta,
+  // así que se descartan textos largos igual que en Sistema.
+  const porMetodo = {};
+  for (const a of all) {
+    const m = (a.metodo || '').trim();
+    if (m && m.length <= 40) porMetodo[m] = (porMetodo[m] || 0) + 1;
+  }
+  const metodos = Object.entries(porMetodo).sort((a, b) => b[1] - a[1]);
   const esperas     = all.filter(a => a.identificacion?.includes('Esperas')).length;
   const reprocesos  = all.filter(a => a.identificacion?.includes('Reprocesos')).length;
   const ejecucion   = all.filter(a => a.seguimiento === 'Ejecución').length;
@@ -87,7 +96,11 @@ function StatsPanel({ sections, sistemaFilter, onSistemaFilter, responsableFilte
 
       <div style={S}>Método</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-        <StatCard label="Manual" value={val('metodo', manual)} color="#374151" />
+        {metodos.length > 0
+          ? metodos.map(([name, count]) => (
+              <StatCard key={name} label={name} value={count} color="#374151" />
+            ))
+          : <StatCard label="Manual" value={val('metodo', 0)} color="#374151" />}
       </div>
 
       {sistemas.length > 0 && (

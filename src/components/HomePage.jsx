@@ -40,18 +40,10 @@ function HomePage({ apiKey, onInvalidKey }) {
 
       <div className="home-body">
         <h1 className="home-title">Mapa de procesos</h1>
-        <p className="home-subtitle">
-          Escoja qué versión del proceso quiere ver.
-        </p>
-
         <div className="home-cards">
           <Link to="/as-is" className="home-card">
             <div className="home-card-badge as-is">AS IS</div>
             <div className="home-card-title">Flujos actuales</div>
-            <p className="home-card-desc">
-              Los procesos tal como se ejecutan hoy, levantados con las áreas
-              operativas.
-            </p>
             <div className="home-card-foot">
               {rotulo(count.asIs)}
               <span className="home-card-go">Ver →</span>
@@ -61,10 +53,6 @@ function HomePage({ apiKey, onInvalidKey }) {
           <Link to="/to-be" className={`home-card${count.toBe ? '' : ' muted'}`}>
             <div className="home-card-badge to-be">TO BE</div>
             <div className="home-card-title">Flujos propuestos</div>
-            <p className="home-card-desc">
-              El rediseño de los procesos: cómo deberían quedar después de las
-              mejoras y la automatización.
-            </p>
             <div className="home-card-foot">
               {count.toBe === 0 ? 'Próximamente' : rotulo(count.toBe)}
               <span className="home-card-go">Ver →</span>
