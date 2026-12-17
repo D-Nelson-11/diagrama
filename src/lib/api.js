@@ -4,7 +4,7 @@
 // El build de produccion no lee ningun .env, asi que Pages sigue pegandole a Azure.
 export const SHEETS_API =
   import.meta.env.VITE_SHEETS_API_URL ||
-  'https://vestadnelsonmbackend-fhgcfkepexh8f6ff.centralus-01.azurewebsites.net/api/flujo-sheets';
+  'https://configuracionesapi.vesta-accelerate.com/api/flujo-sheets';
 
 // La clave se pide una vez y se guarda en el navegador; se manda como header x-api-key.
 export const API_KEY_STORAGE = 'flujo-api-key';
